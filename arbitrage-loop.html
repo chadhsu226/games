@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>套利閉環 ARBITRAGE LOOP | Chad's Game Zone</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;900&family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#060612; --bg2:#0d0d24; --pink:#ff69b4; --yellow:#ffe44d; --green:#7fffb0;
+    --purple:#a855f7; --cyan:#22e0ff; --gold:#ffd700; --red:#ff5566; --text:#e8e8ff; --muted:#8888bb;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { background:var(--bg); color:var(--text); font-family:'Noto Sans TC',sans-serif; min-height:100vh; overflow-x:hidden; }
+  body::before {
+    content:''; position:fixed; inset:0;
+    background-image:
+      radial-gradient(1px 1px at 10% 20%, rgba(255,255,255,0.6) 0%, transparent 100%),
+      radial-gradient(1px 1px at 30% 60%, rgba(255,255,255,0.4) 0%, transparent 100%),
+      radial-gradient(1px 1px at 50% 10%, rgba(255,255,255,0.7) 0%, transparent 100%),
+      radial-gradient(1px 1px at 70% 80%, rgba(255,255,255,0.5) 0%, transparent 100%),
+      radial-gradient(1px 1px at 90% 30%, rgba(255,255,255,0.6) 0%, transparent 100%),
+      radial-gradient(1px 1px at 15% 85%, rgba(255,255,255,0.4) 0%, transparent 100%),
+      radial-gradient(1px 1px at 85% 55%, rgba(255,255,255,0.5) 0%, transparent 100%),
+      radial-gradient(1.5px 1.5px at 45% 45%, rgba(168,85,247,0.7) 0%, transparent 100%),
+      radial-gradient(1.5px 1.5px at 65% 15%, rgba(255,105,180,0.6) 0%, transparent 100%);
+    pointer-events:none; z-index:0;
+  }
+  .wrap { position:relative; z-index:1; display:flex; flex-direction:column; align-items:center; padding:8px 8px 16px; user-select:none; -webkit-user-select:none; }
+  .topbar { width:min(96vw,640px); display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; gap:8px; }
+  .back { color:var(--muted); text-decoration:none; font-size:.85rem; white-space:nowrap; }
+  .back:hover { color:var(--pink); }
+  .hint-top { color:var(--muted); font-size:.7rem; text-align:right; }
+  h1 { font-family:'Orbitron',sans-serif; font-weight:900; font-size:clamp(.95rem,4vw,1.4rem); letter-spacing:.08em;
+    background:linear-gradient(90deg,var(--green),var(--cyan),var(--yellow),var(--pink)); -webkit-background-clip:text; background-clip:text; color:transparent; margin-bottom:6px; text-align:center; }
+  .panel { width:min(96vw,640px); display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:6px; }
+  .stat { background:rgba(13,13,36,.85); border:1px solid rgba(168,85,247,.35); border-radius:10px; padding:5px 4px; text-align:center; }
+  .stat .l { font-size:.62rem; color:var(--muted); }
+  .stat .v { font-family:'Orbitron',sans-serif; font-weight:600; font-size:.95rem; color:var(--green); }
+  .stat.p .v { color:var(--yellow); }
+  .stat.t .v { color:var(--cyan); }
+  .stat.i .v { color:var(--pink); }
+  .sub { width:min(96vw,640px); display:flex; justify-content:center; flex-wrap:wrap; gap:4px 14px; margin-bottom:6px; font-size:.74rem; color:var(--muted); }
+  .sub b { color:var(--yellow); }
+  .sub span.n { font-family:'Orbitron',sans-serif; color:var(--text); }
+  .stage { position:relative; width:min(96vw,640px); border-radius:14px; border:1px solid rgba(168,85,247,.45); box-shadow:0 0 28px rgba(127,255,176,.18),0 0 60px rgba(168,85,247,.12); background:#070718; overflow:hidden; }
+  canvas { display:block; width:100%; height:auto; aspect-ratio:1/1; touch-action:none; cursor:pointer; }
+  #banner { position:absolute; left:50%; top:10px; transform:translateX(-50%); max-width:94%; padding:5px 12px; border-radius:20px; font-size:.76rem; font-weight:700; text-align:center;
+    background:rgba(255,228,77,.14); border:1px solid var(--yellow); color:var(--yellow); box-shadow:0 0 14px rgba(255,228,77,.35); display:none; pointer-events:none; z-index:3; }
+  .tip { width:min(96vw,640px); margin-top:8px; color:var(--muted); font-size:.72rem; text-align:center; line-height:1.5; }
+  .ov { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; text-align:center; padding:14px;
+    background:rgba(6,6,18,.92); z-index:5; overflow-y:auto; }
+  .ov > :first-child { margin-top:auto; }
+  .ov > :last-child { margin-bottom:auto; }
+  .ov.hide { display:none; }
+  .ov h2 { font-family:'Orbitron',sans-serif; font-weight:900; font-size:clamp(1.05rem,5vw,1.7rem); letter-spacing:.06em; margin-bottom:8px;
+    background:linear-gradient(90deg,var(--green),var(--cyan),var(--yellow)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .ov p { font-size:clamp(.7rem,2.6vw,.84rem); line-height:1.6; color:var(--text); max-width:520px; margin-bottom:5px; }
+  .ov p.m { color:var(--muted); font-size:clamp(.64rem,2.3vw,.74rem); }
+  .ov b { color:var(--yellow); }
+  .ov .g { color:var(--green); font-weight:700; } .ov .r { color:var(--red); font-weight:700; } .ov .c { color:var(--cyan); font-weight:700; }
+  .btn { margin-top:10px; padding:11px 30px; font-family:'Orbitron','Noto Sans TC',sans-serif; font-weight:900; font-size:.95rem; letter-spacing:.06em; color:#06201c; border:none; border-radius:30px; cursor:pointer;
+    background:linear-gradient(135deg,var(--green),var(--cyan)); box-shadow:0 0 20px rgba(127,255,176,.45); }
+  .btn:active { transform:scale(.96); }
+  .res { display:grid; grid-template-columns:repeat(2,1fr); gap:5px 16px; margin:8px 0; font-size:clamp(.7rem,2.6vw,.82rem); text-align:left; }
+  .res div span { color:var(--yellow); font-family:'Orbitron',sans-serif; font-weight:600; }
+  .newbest { color:var(--pink); font-weight:700; font-size:.88rem; margin-bottom:4px; }
+  .verdict { color:var(--cyan) !important; font-weight:700; }
+  .keys { width:min(96vw,640px); display:none; grid-template-columns:repeat(5,1fr); gap:6px; margin-top:8px; }
+  .keys button { padding:10px 0; border-radius:10px; border:1px solid rgba(168,85,247,.5); background:rgba(13,13,36,.9); color:var(--text);
+    font-family:'Orbitron',sans-serif; font-weight:600; font-size:.8rem; }
+  .keys button:active { background:rgba(127,255,176,.2); }
+  @media (pointer:coarse) { .keys { display:grid; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar"><a class="back" href="index.html">← 返回遊戲選單</a><span class="hint-top">點貨幣換匯 · 數字鍵 1–5 · ←→＋空白鍵 · P 暫停</span></div>
+  <h1>套利閉環 ARBITRAGE LOOP</h1>
+  <div class="panel">
+    <div class="stat"><div class="l">資產（台幣）</div><div class="v" id="sCap">100,000</div></div>
+    <div class="stat p"><div class="l">最佳</div><div class="v" id="sBest">0</div></div>
+    <div class="stat t"><div class="l">收盤倒數</div><div class="v" id="sTime">90</div></div>
+    <div class="stat i"><div class="l">閉環連鎖</div><div class="v" id="sCombo">×0</div></div>
+  </div>
+  <div class="sub">階段：<b id="sPhase">—</b><span>持有 <span class="n" id="sHold">TWD</span></span><span>交易 <span class="n" id="sTrades">0</span></span><span>本輪閉環 <span class="n" id="sLoop">—</span></span></div>
+  <div class="stage">
+    <canvas id="cv"></canvas>
+    <div id="banner"></div>
+    <div class="ov" id="ovStart">
+      <h2>ARBITRAGE LOOP</h2>
+      <p>沐茶要把 <b>100,000 台幣</b> 的營運資金在五種貨幣之間調度：台幣、美元、日圓、歐元，還有沐茶自家的 <b>珍珠幣 PRL</b>。</p>
+      <p>畫面上會冒出 <span class="g">綠色箭頭</span>＝某個方向的報價暫時「定錯了」，順著箭頭換匯就能賺到那個百分比；<span class="r">紅色箭頭</span> 是報價陷阱，走過去會虧。每次換匯都要付 <b>0.3% 價差</b>，機會被你吃掉後就會消失。</p>
+      <p>從台幣出發、經過 <b>至少兩種</b> 外幣、帶著獲利回到台幣，就完成一次 <span class="c">套利閉環</span>，連鎖越長獎勵越高。中後段會有央行與新聞衝擊預告——持有那個貨幣會跟著漲跌。</p>
+      <p>90 秒後收盤，所有部位以台幣結算。</p>
+      <p class="m">電腦：點擊貨幣，或按數字鍵 1–5，或 ←→ 選擇＋空白鍵／Enter 換匯　手機：直接點貨幣或下方按鈕　P / Esc 暫停</p>
+      <button class="btn" id="btnStart">▶ 開盤</button>
+    </div>
+    <div class="ov hide" id="ovPause">
+      <h2>PAUSED</h2>
+      <p>外匯市場暫停報價中。</p>
+      <button class="btn" id="btnResume">▶ 繼續</button>
+    </div>
+    <div class="ov hide" id="ovEnd">
+      <h2 id="endTitle">收盤結算</h2>
+      <div class="newbest" id="endBest"></div>
+      <div class="res" id="endRes"></div>
+      <p class="verdict" id="endVerdict"></p>
+      <p class="m">真實市場裡，套利機會一出現就會被交易者搶著吃掉、價格立刻回到合理水準——這就是「無套利原則」，也是箭頭被你用掉後就消失的原因。來回亂換只會被價差慢慢吃掉。</p>
+      <button class="btn" id="btnAgain">↻ 再玩一次</button>
+    </div>
+  </div>
+  <div class="keys" id="keys"></div>
+  <div class="tip">每個貨幣旁的小標籤＝「從你目前持有的貨幣換過去」的淨報酬（已扣價差）。先看標籤，再出手。</div>
+</div>
+
+<script>
+(function(){
+'use strict';
+const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+const W=640, H=640;
+function resize(){ const dpr=Math.min(2,window.devicePixelRatio||1); cv.width=W*dpr; cv.height=H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0); }
+resize(); window.addEventListener('resize',resize);
+
+const CUR=[
+  {code:'TWD',name:'台幣',v:1,col:'#7fffb0'},
+  {code:'USD',name:'美元',v:32,col:'#22e0ff'},
+  {code:'JPY',name:'日圓',v:0.21,col:'#ff69b4'},
+  {code:'EUR',name:'歐元',v:34.5,col:'#a855f7'},
+  {code:'PRL',name:'珍珠幣',v:5,col:'#ffe44d'}
+];
+const N=CUR.length, BASEV=CUR.map(c=>c.v);
+const POS=CUR.map((c,k)=>{ const a=-Math.PI/2+k*2*Math.PI/N; return {x:320+222*Math.cos(a), y:348+222*Math.sin(a)}; });
+const NR=50, SPREAD=0.003, START=100000, DUR=90;
+const PH=[
+  {name:'平靜盤整',spawn:1.3,life:6.5,trap:.10,dmin:.015,dmax:.035,vol:.003,news:false},
+  {name:'新聞行情',spawn:1.1,life:5.5,trap:.20,dmin:.02,dmax:.04,vol:.005,news:true},
+  {name:'閃崩時段',spawn:.85,life:4.2,trap:.32,dmin:.025,dmax:.05,vol:.008,news:true}
+];
+const NEWS=[
+  {k:1,up:'美國就業數據大爆發',down:'聯準會意外降息'},
+  {k:2,up:'日銀意外升息',down:'日銀加碼寬鬆'},
+  {k:3,up:'歐洲央行鷹派發言',down:'歐元區衰退警訊'},
+  {k:4,up:'沐茶珍奶爆紅海外',down:'沐茶木薯粉斷貨'}
+];
+
+const $=id=>document.getElementById(id);
+const ovStart=$('ovStart'), ovPause=$('ovPause'), ovEnd=$('ovEnd'), banner=$('banner');
+let best=0; try{ best=+localStorage.getItem('arbLoopBest')||0; }catch(e){}
+$('sBest').textContent=best?fmt(best):'0';
+
+let S=null, running=false, paused=false, lastTs=0, bannerTimer=0, hover=-1, kbMode=false, clock=0;
+
+function fmt(x){ return Math.round(x).toLocaleString('en-US'); }
+function pct(x,d){ d=d==null?1:d; return (x>=0?'+':'−')+Math.abs(x*100).toFixed(d)+'%'; }
+function rnd(a,b){ return a+Math.random()*(b-a); }
+function randn(){ let u=0,v=0; while(!u)u=Math.random(); while(!v)v=Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+
+function newState(){
+  return {t:DUR, v:BASEV.slice(), cur:0, amt:START, edges:new Map(), spawnT:.6, newsT:6, pending:null, cool:0,
+    combo:0, maxCombo:0, loopStart:START, loopSet:new Set(), trades:0, spreadPaid:0, bestGain:0, traps:0, hots:0, loops:0,
+    floats:[], cursor:1, phase:-1, flash:0, peak:START, maxDD:0};
+}
+function value(){ return S.amt*S.v[S.cur]; }
+function edgeD(i,j){ const e=S.edges.get(i*N+j); if(!e) return 0; return e.d*(0.4+0.6*Math.max(0,e.life)/e.max); }
+function net(i,j){ return (1+edgeD(i,j))*(1-SPREAD)-1; }
+
+function showBanner(txt,col,sec){
+  banner.textContent=txt; banner.style.display='block';
+  col=col||'#ffe44d'; banner.style.color=col; banner.style.borderColor=col;
+  bannerTimer=sec||2.2;
+}
+function addFloat(x,y,text,col,big){ S.floats.push({x,y,text,col,t:1.4,big:!!big}); }
+
+function spawn(ph){
+  if(S.edges.size>=7) return;
+  for(let tries=0;tries<14;tries++){
+    const i=Math.random()<.45?S.cur:Math.floor(Math.random()*N);
+    const j=Math.floor(Math.random()*N);
+    if(i===j) continue;
+    const key=i*N+j;
+    if(S.edges.has(key)||S.edges.has(j*N+i)) continue;
+    const trap=Math.random()<ph.trap;
+    const d=trap?-rnd(.03,.06):rnd(ph.dmin,ph.dmax);
+    const life=ph.life*rnd(.8,1.2);
+    S.edges.set(key,{i,j,d,life,max:life,kind:trap?'trap':'hot'});
+    return;
+  }
+}
+
+function trade(j){
+  if(!running||paused||!S) return;
+  if(j<0||j>=N||j===S.cur) return;
+  if(S.cool>0) return;
+  const i=S.cur, before=value(), key=i*N+j, e=S.edges.get(key), d=edgeD(i,j);
+  S.amt=S.amt*S.v[i]/S.v[j]*(1+d)*(1-SPREAD);
+  S.cur=j; S.cool=.3; S.trades++;
+  S.spreadPaid+=before*(1+d)*SPREAD;
+  const g=(1+d)*(1-SPREAD)-1;
+  if(g>S.bestGain) S.bestGain=g;
+  const p=POS[j];
+  if(e){
+    S.edges.delete(key);
+    if(e.kind==='hot'){ S.hots++; addFloat(p.x,p.y-NR-8,'套利 '+pct(g,2),'#7fffb0',true); }
+    else { S.traps++; S.flash=.45; addFloat(p.x,p.y-NR-8,'陷阱 '+pct(g,2),'#ff5566',true); }
+  } else {
+    addFloat(p.x,p.y-NR-8,'價差 '+pct(g,2),'#8888bb',false);
+  }
+  if(i===0){ S.loopStart=before; S.loopSet=new Set(); }
+  if(j!==0){ S.loopSet.add(j); }
+  else {
+    const now=value();
+    if(S.loopSet.size>=2){
+      if(now>S.loopStart){
+        S.combo=Math.min(S.combo+1,9); S.maxCombo=Math.max(S.maxCombo,S.combo); S.loops++;
+        const bonus=now*0.004*S.combo; S.amt+=bonus;
+        addFloat(p.x,p.y+NR+22,'閉環套利 ×'+S.combo+'  +'+fmt(bonus),'#22e0ff',true);
+        showBanner('🔁 套利閉環成功！本輪 '+pct(now/S.loopStart-1,2)+'，連鎖 ×'+S.combo,'#22e0ff',1.8);
+      } else {
+        if(S.combo>0) showBanner('閉環沒賺到錢，連鎖中斷','#ff5566',1.6);
+        S.combo=0;
+        addFloat(p.x,p.y+NR+22,'閉環虧損 '+pct(now/S.loopStart-1,2),'#ff5566',false);
+      }
+    }
+    S.loopSet=new Set(); S.loopStart=value();
+  }
+}
+
+function update(dt){
+  clock+=dt;
+  if(bannerTimer>0){ bannerTimer-=dt; if(bannerTimer<=0) banner.style.display='none'; }
+  if(!running||paused) return;
+  S.t-=dt;
+  if(S.t<=0){ S.t=0; endGame(); return; }
+  const el=DUR-S.t, pi=el<30?0:(el<60?1:2), ph=PH[pi];
+  if(pi!==S.phase){
+    S.phase=pi;
+    showBanner('第 '+(pi+1)+' 階段：'+ph.name+(pi===1?'　央行與新聞開始干擾匯率':pi===2?'　機會更大、陷阱更多、消失更快':''),'#ffe44d',2.6);
+  }
+  S.cool=Math.max(0,S.cool-dt);
+  S.flash=Math.max(0,S.flash-dt);
+  for(let k=1;k<N;k++){
+    const lr=Math.log(S.v[k]/BASEV[k]);
+    S.v[k]*=Math.exp(ph.vol*Math.sqrt(dt)*randn()-0.03*lr*dt);
+  }
+  S.edges.forEach((e,key)=>{ e.life-=dt; if(e.life<=0) S.edges.delete(key); });
+  S.spawnT-=dt;
+  if(S.spawnT<=0){ spawn(ph); S.spawnT=ph.spawn*rnd(.7,1.3); }
+  if(ph.news){
+    if(S.pending){
+      S.pending.t-=dt;
+      if(S.pending.t<=0){
+        const pd=S.pending, q=POS[pd.k];
+        S.v[pd.k]*=1+pd.mag;
+        addFloat(q.x,q.y+NR+22,CUR[pd.k].code+' '+pct(pd.mag,1),pd.mag>0?'#7fffb0':'#ff5566',true);
+        if(S.cur===pd.k) showBanner((pd.mag>0?'📈 你持有的 ':'📉 你持有的 ')+CUR[pd.k].code+' '+pct(pd.mag,1),pd.mag>0?'#7fffb0':'#ff5566',1.6);
+        S.pending=null; S.newsT=rnd(6,10);
+      }
+    } else {
+      S.newsT-=dt;
+      if(S.newsT<=0){
+        const n=NEWS[Math.floor(Math.random()*NEWS.length)], up=Math.random()<.5;
+        const mag=(pi===2?rnd(.04,.08):rnd(.03,.06))*(up?1:-1);
+        S.pending={k:n.k,mag,t:2.8,max:2.8};
+        showBanner('⚡ 3 秒後：'+(up?n.up:n.down)+' → '+CUR[n.k].code+(up?' 升值':' 貶值')+'約 '+Math.round(Math.abs(mag)*100)+'%',up?'#7fffb0':'#ff69b4',2.8);
+      }
+    }
+  }
+  const val=value();
+  if(val>S.peak) S.peak=val;
+  S.maxDD=Math.max(S.maxDD,1-val/S.peak);
+  for(let k=S.floats.length-1;k>=0;k--){ const f=S.floats[k]; f.t-=dt; f.y-=dt*28; if(f.t<=0) S.floats.splice(k,1); }
+}
+
+function roundRect(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+
+function drawEdge(e){
+  const a=POS[e.i], b=POS[e.j];
+  const dx=b.x-a.x, dy=b.y-a.y, L=Math.hypot(dx,dy), ux=dx/L, uy=dy/L, nx=-uy, ny=ux;
+  const sx=a.x+ux*(NR+4)+nx*10, sy=a.y+uy*(NR+4)+ny*10;
+  const ex=b.x-ux*(NR+8)+nx*10, ey=b.y-uy*(NR+8)+ny*10;
+  const cx=(a.x+b.x)/2+nx*34, cy=(a.y+b.y)/2+ny*34;
+  const hot=e.kind==='hot', col=hot?'127,255,176':'255,85,102';
+  const fade=Math.max(0,Math.min(1,e.life/e.max));
+  const mine=e.i===S.cur;
+  const blink=(e.life<1.2)?(0.55+0.45*Math.sin(clock*20)):1;
+  ctx.save();
+  ctx.globalAlpha=(0.35+0.65*fade)*blink;
+  ctx.strokeStyle='rgba('+col+',1)';
+  ctx.lineWidth=mine?4.5:2.6;
+  ctx.shadowColor='rgba('+col+',.9)'; ctx.shadowBlur=mine?18:9;
+  if(!hot) ctx.setLineDash([9,6]);
+  ctx.beginPath(); ctx.moveTo(sx,sy); ctx.quadraticCurveTo(cx,cy,ex,ey); ctx.stroke();
+  ctx.setLineDash([]);
+  const ang=Math.atan2(ey-cy,ex-cx), ah=mine?15:12;
+  ctx.fillStyle='rgba('+col+',1)';
+  ctx.beginPath(); ctx.moveTo(ex+Math.cos(ang)*4,ey+Math.sin(ang)*4);
+  ctx.lineTo(ex-Math.cos(ang-0.45)*ah,ey-Math.sin(ang-0.45)*ah);
+  ctx.lineTo(ex-Math.cos(ang+0.45)*ah,ey-Math.sin(ang+0.45)*ah); ctx.closePath(); ctx.fill();
+  ctx.shadowBlur=0;
+  const mx=.25*sx+.5*cx+.25*ex, my=.25*sy+.5*cy+.25*ey;
+  const txt=pct(edgeD(e.i,e.j),1);
+  ctx.font='700 13px Orbitron, sans-serif';
+  const tw=ctx.measureText(txt).width+14;
+  ctx.globalAlpha=Math.max(.6,fade)*blink;
+  ctx.fillStyle='rgba(7,7,24,.92)'; roundRect(mx-tw/2,my-11,tw,22,8); ctx.fill();
+  ctx.strokeStyle='rgba('+col+',.9)'; ctx.lineWidth=1.2; ctx.stroke();
+  ctx.fillStyle='rgba('+col+',1)'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(txt,mx,my+1);
+  ctx.fillStyle='rgba('+col+',.85)'; ctx.fillRect(mx-tw/2+4,my+13,(tw-8)*fade,2.5);
+  ctx.restore();
+}
+
+function drawNode(k){
+  const p=POS[k], c=CUR[k], held=k===S.cur;
+  ctx.save();
+  if(S.pending&&S.pending.k===k){
+    const pr=S.pending.t/S.pending.max, col=S.pending.mag>0?'127,255,176':'255,105,180';
+    ctx.strokeStyle='rgba('+col+','+(0.4+0.4*Math.sin(clock*12))+')'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.arc(p.x,p.y,NR+14+6*Math.sin(clock*8),0,Math.PI*2); ctx.stroke();
+    ctx.fillStyle='rgba('+col+',1)'; ctx.font='900 15px Orbitron, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText((S.pending.mag>0?'▲ ':'▼ ')+Math.ceil(S.pending.t),p.x+NR+10,p.y-NR+4);
+    ctx.lineWidth=4; ctx.strokeStyle='rgba('+col+',.9)';
+    ctx.beginPath(); ctx.arc(p.x,p.y,NR+8,-Math.PI/2,-Math.PI/2+Math.PI*2*pr); ctx.stroke();
+  }
+  const g=ctx.createRadialGradient(p.x,p.y-10,4,p.x,p.y,NR);
+  g.addColorStop(0,held?'#1c2a3a':'#15152e'); g.addColorStop(1,'#0a0a1c');
+  ctx.fillStyle=g;
+  ctx.shadowColor=c.col; ctx.shadowBlur=held?28:(hover===k||(kbMode&&S.cursor===k)?16:8);
+  ctx.beginPath(); ctx.arc(p.x,p.y,NR,0,Math.PI*2); ctx.fill();
+  ctx.shadowBlur=0;
+  ctx.strokeStyle=c.col; ctx.lineWidth=held?4:2;
+  ctx.stroke();
+  if(kbMode&&S.cursor===k&&!held){
+    ctx.setLineDash([6,5]); ctx.lineWidth=2; ctx.strokeStyle='#ffffff';
+    ctx.beginPath(); ctx.arc(p.x,p.y,NR+6,0,Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  if(held&&S.cool>0){
+    ctx.strokeStyle='rgba(255,255,255,.6)'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.arc(p.x,p.y,NR-6,-Math.PI/2,-Math.PI/2+Math.PI*2*(S.cool/.3)); ctx.stroke();
+  }
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillStyle=c.col; ctx.font='900 19px Orbitron, sans-serif'; ctx.fillText(c.code,p.x,p.y-14);
+  ctx.fillStyle='#e8e8ff'; ctx.font='500 11px "Noto Sans TC", sans-serif'; ctx.fillText(c.name,p.x,p.y+4);
+  if(k===0){ ctx.fillStyle='#8888bb'; ctx.font='500 10px "Noto Sans TC", sans-serif'; ctx.fillText('結算基準',p.x,p.y+21); }
+  else {
+    const q=S.v[k], ch=q/BASEV[k]-1;
+    ctx.font='600 11px Orbitron, sans-serif';
+    ctx.fillStyle=ch>=0?'#7fffb0':'#ff69b4';
+    ctx.fillText((k===2?q.toFixed(4):q.toFixed(2))+' '+(ch>=0?'▲':'▼'),p.x,p.y+21);
+  }
+  ctx.fillStyle='rgba(136,136,187,.9)'; ctx.font='600 11px Orbitron, sans-serif';
+  ctx.fillText(String(k+1),p.x-NR+6,p.y-NR+8);
+  const ox=p.x-320, oy=p.y-348, ol=Math.hypot(ox,oy)||1;
+  const bx=p.x+ox/ol*(NR+20), by=p.y+oy/ol*(NR+20);
+  if(held){
+    ctx.font='700 12px "Noto Sans TC", sans-serif';
+    const t='持有中', tw=ctx.measureText(t).width+16;
+    ctx.fillStyle=c.col; roundRect(bx-tw/2,by-11,tw,22,10); ctx.fill();
+    ctx.fillStyle='#060612'; ctx.fillText(t,bx,by+1);
+  } else if(running||S.trades>0){
+    const n=net(S.cur,k), col=n>0.0001?'#7fffb0':(n<-0.01?'#ff5566':'#8888bb');
+    const t='→ '+pct(n,1);
+    ctx.font='700 12px Orbitron, sans-serif';
+    const tw=ctx.measureText(t).width+14;
+    ctx.fillStyle='rgba(7,7,24,.9)'; roundRect(bx-tw/2,by-11,tw,22,10); ctx.fill();
+    ctx.strokeStyle=col; ctx.lineWidth=1.2; ctx.stroke();
+    ctx.fillStyle=col; ctx.fillText(t,bx,by+1);
+  }
+  ctx.restore();
+}
+
+function draw(){
+  ctx.fillStyle='#070718'; ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='rgba(168,85,247,.06)'; ctx.lineWidth=1;
+  for(let x=0;x<=W;x+=40){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+  for(let y=0;y<=H;y+=40){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+  if(!S) return;
+  if(S.flash>0){ ctx.fillStyle='rgba(255,85,102,'+(S.flash*0.5)+')'; ctx.fillRect(0,0,W,H); }
+  ctx.strokeStyle='rgba(168,85,247,.14)'; ctx.lineWidth=1.2;
+  for(let i=0;i<N;i++) for(let j=i+1;j<N;j++){ ctx.beginPath(); ctx.moveTo(POS[i].x,POS[i].y); ctx.lineTo(POS[j].x,POS[j].y); ctx.stroke(); }
+  ctx.save();
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillStyle='rgba(232,232,255,.9)'; ctx.font='900 24px Orbitron, sans-serif';
+  ctx.fillText(fmt(value()),320,336);
+  ctx.fillStyle='rgba(136,136,187,.95)'; ctx.font='500 11px "Noto Sans TC", sans-serif';
+  ctx.fillText('部位市值（台幣）',320,312);
+  const r=value()/START-1;
+  ctx.fillStyle=r>=0?'#7fffb0':'#ff5566'; ctx.font='700 13px Orbitron, sans-serif';
+  ctx.fillText(pct(r,2),320,360);
+  if(S.loopSet.size>0){
+    ctx.fillStyle='#22e0ff'; ctx.font='500 11px "Noto Sans TC", sans-serif';
+    ctx.fillText('閉環進行中：'+S.loopSet.size+' 種外幣'+(S.loopSet.size>=2?' ✓ 可回台幣':''),320,382);
+  }
+  ctx.restore();
+  S.edges.forEach(e=>{ if(e.i!==S.cur) drawEdge(e); });
+  S.edges.forEach(e=>{ if(e.i===S.cur) drawEdge(e); });
+  for(let k=0;k<N;k++) drawNode(k);
+  ctx.save(); ctx.textAlign='center'; ctx.textBaseline='middle';
+  for(const f of S.floats){
+    ctx.globalAlpha=Math.min(1,f.t/0.6);
+    ctx.font=(f.big?'900 15px':'700 12px')+' Orbitron, "Noto Sans TC", sans-serif';
+    ctx.fillStyle=f.col; ctx.shadowColor=f.col; ctx.shadowBlur=f.big?10:0;
+    ctx.fillText(f.text,f.x,f.y);
+  }
+  ctx.restore();
+}
+
+function hud(){
+  if(!S) return;
+  $('sCap').textContent=fmt(value());
+  $('sTime').textContent=Math.ceil(S.t);
+  $('sCombo').textContent='×'+S.combo;
+  $('sPhase').textContent=S.phase>=0?PH[S.phase].name:'—';
+  $('sHold').textContent=CUR[S.cur].code;
+  $('sTrades').textContent=S.trades;
+  $('sLoop').textContent=S.loopSet.size?S.loopSet.size+' 外幣':'—';
+}
+
+function loop(ts){
+  const dt=Math.min(.05,(ts-lastTs)/1000||0); lastTs=ts;
+  update(dt); draw(); hud();
+  requestAnimationFrame(loop);
+}
+
+function startGame(){
+  S=newState(); running=true; paused=false; kbMode=false;
+  ovStart.classList.add('hide'); ovEnd.classList.add('hide'); ovPause.classList.add('hide');
+  spawn(PH[0]); spawn(PH[0]);
+}
+function setPause(p){
+  if(!running) return;
+  paused=p; ovPause.classList.toggle('hide',!p);
+}
+function endGame(){
+  running=false;
+  let fin=value(); const conv=S.cur!==0;
+  if(conv) fin*=(1-SPREAD);
+  const ret=fin/START-1;
+  let nb=false;
+  if(fin>best){ best=fin; nb=true; try{ localStorage.setItem('arbLoopBest',String(Math.round(best))); }catch(e){} }
+  $('sBest').textContent=fmt(best);
+  $('sCap').textContent=fmt(fin);
+  $('endBest').textContent=nb?'🏆 新紀錄！':'最佳紀錄：'+fmt(best);
+  const rows=[
+    ['最終資產',fmt(fin)+' 元'],['報酬率',pct(ret,2)],
+    ['交易次數',S.trades+' 次'],['付出價差',fmt(S.spreadPaid)+' 元'],
+    ['吃到套利',S.hots+' 次'],['踩到陷阱',S.traps+' 次'],
+    ['成功閉環',S.loops+' 次'],['最高連鎖','×'+S.maxCombo],
+    ['最佳單筆',pct(S.bestGain,2)],['最大回撤',pct(-S.maxDD,2)]
+  ];
+  $('endRes').innerHTML=rows.map(r=>'<div>'+r[0]+'：<span>'+r[1]+'</span></div>').join('');
+  let v;
+  if(ret>=0.6) v='套利之神！你把每一個錯價都變成了沐茶的營收。';
+  else if(ret>=0.3) v='頂尖外匯交易員：路線規劃精準，閉環一個接一個。';
+  else if(ret>=0.1) v='穩健的資金調度：有賺到套利，也守住了價差成本。';
+  else if(ret>=0) v='小有斬獲。試著先移動到機會的起點，再順著箭頭吃下去。';
+  else v='被價差與陷阱吃掉了。記住：沒有綠色箭頭時，不動也是一種策略。';
+  if(conv) v+='（收盤時未回到台幣，結算另扣 0.3% 價差）';
+  $('endVerdict').textContent=v;
+  ovEnd.classList.remove('hide');
+}
+
+function canvasPos(e){
+  const r=cv.getBoundingClientRect();
+  return {x:(e.clientX-r.left)*W/r.width, y:(e.clientY-r.top)*H/r.height};
+}
+function nodeAt(p){
+  for(let k=0;k<N;k++){ if(Math.hypot(p.x-POS[k].x,p.y-POS[k].y)<NR*1.3) return k; }
+  return -1;
+}
+cv.addEventListener('pointerdown',e=>{
+  e.preventDefault();
+  if(!running||paused) return;
+  const k=nodeAt(canvasPos(e));
+  if(k>=0){ kbMode=false; trade(k); }
+});
+cv.addEventListener('pointermove',e=>{ hover=nodeAt(canvasPos(e)); });
+cv.addEventListener('pointerleave',()=>{ hover=-1; });
+
+const keys=$('keys');
+CUR.forEach((c,k)=>{
+  const b=document.createElement('button');
+  b.textContent=(k+1)+' '+c.code; b.style.color=c.col;
+  b.addEventListener('pointerdown',ev=>{ ev.preventDefault(); trade(k); });
+  keys.appendChild(b);
+});
+
+window.addEventListener('keydown',e=>{
+  const k=e.key;
+  if(!running){
+    if((k==='Enter'||k===' ')&&(!ovStart.classList.contains('hide')||!ovEnd.classList.contains('hide'))){ e.preventDefault(); startGame(); }
+    return;
+  }
+  if(k==='p'||k==='P'||k==='Escape'){ e.preventDefault(); setPause(!paused); return; }
+  if(paused){ if(k==='Enter'||k===' '){ e.preventDefault(); setPause(false); } return; }
+  if(k>='1'&&k<='5'){ e.preventDefault(); trade(+k-1); return; }
+  if(k==='ArrowRight'||k==='ArrowDown'||k==='d'||k==='D'){
+    e.preventDefault(); kbMode=true; S.cursor=(S.cursor+1)%N; if(S.cursor===S.cur) S.cursor=(S.cursor+1)%N; return;
+  }
+  if(k==='ArrowLeft'||k==='ArrowUp'||k==='a'||k==='A'){
+    e.preventDefault(); kbMode=true; S.cursor=(S.cursor+N-1)%N; if(S.cursor===S.cur) S.cursor=(S.cursor+N-1)%N; return;
+  }
+  if(k===' '||k==='Enter'){
+    e.preventDefault(); kbMode=true;
+    if(S.cursor!==S.cur){ const tgt=S.cursor; trade(tgt); }
+    if(S.cursor===S.cur) S.cursor=(S.cursor+1)%N;
+  }
+});
+document.addEventListener('visibilitychange',()=>{ if(document.hidden&&running&&!paused) setPause(true); });
+
+$('btnStart').addEventListener('click',startGame);
+$('btnAgain').addEventListener('click',startGame);
+$('btnResume').addEventListener('click',()=>setPause(false));
+
+S=newState();
+S.edges.set(0*N+1,{i:0,j:1,d:.028,life:5,max:6,kind:'hot'});
+S.edges.set(2*N+3,{i:2,j:3,d:.034,life:4,max:6,kind:'hot'});
+S.edges.set(4*N+0,{i:4,j:0,d:-.045,life:3,max:6,kind:'trap'});
+requestAnimationFrame(ts=>{ lastTs=ts; requestAnimationFrame(loop); });
+})();
+</script>
+</body>
+</html>
