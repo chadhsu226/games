@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>軟著陸 SOFT LANDING | Chad's Game Zone</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;900&family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#060612; --bg2:#0d0d24; --pink:#ff69b4; --yellow:#ffe44d; --green:#7fffb0;
+    --purple:#a855f7; --cyan:#22e0ff; --red:#ff5566; --text:#e8e8ff; --muted:#8888bb;
+    --w:max(280px, min(96vw, 600px, calc((100vh - 185px) * .889)));
+  }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { background:var(--bg); color:var(--text); font-family:'Noto Sans TC',sans-serif; min-height:100vh; overflow-x:hidden; }
+  body::before {
+    content:''; position:fixed; inset:0;
+    background-image:
+      radial-gradient(1px 1px at 10% 20%, rgba(255,255,255,0.6) 0%, transparent 100%),
+      radial-gradient(1px 1px at 30% 60%, rgba(255,255,255,0.4) 0%, transparent 100%),
+      radial-gradient(1px 1px at 50% 10%, rgba(255,255,255,0.7) 0%, transparent 100%),
+      radial-gradient(1px 1px at 70% 80%, rgba(255,255,255,0.5) 0%, transparent 100%),
+      radial-gradient(1px 1px at 90% 30%, rgba(255,255,255,0.6) 0%, transparent 100%),
+      radial-gradient(1px 1px at 15% 85%, rgba(255,255,255,0.4) 0%, transparent 100%),
+      radial-gradient(1.5px 1.5px at 85% 55%, rgba(168,85,247,0.7) 0%, transparent 100%),
+      radial-gradient(1.5px 1.5px at 65% 15%, rgba(255,105,180,0.6) 0%, transparent 100%);
+    pointer-events:none; z-index:0;
+  }
+  .wrap { position:relative; z-index:1; display:flex; flex-direction:column; align-items:center; padding:8px 8px 14px; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+  .topbar { width:var(--w); display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; gap:8px; }
+  .back { color:var(--muted); text-decoration:none; font-size:.8rem; white-space:nowrap; }
+  .back:hover { color:var(--pink); }
+  .tools button { background:rgba(13,13,36,.9); color:var(--text); border:1px solid rgba(168,85,247,.5); border-radius:8px; padding:4px 10px; font-size:.75rem; font-family:inherit; cursor:pointer; margin-left:4px; }
+  h1 { font-family:'Orbitron','Noto Sans TC',sans-serif; font-weight:900; font-size:clamp(.95rem,4vw,1.3rem); letter-spacing:.08em;
+    background:linear-gradient(90deg,var(--cyan),var(--green),var(--yellow),var(--pink)); -webkit-background-clip:text; background-clip:text; color:transparent; margin-bottom:6px; text-align:center; }
+  .panel { width:var(--w); display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:6px; }
+  .stat { background:rgba(13,13,36,.85); border:1px solid rgba(168,85,247,.35); border-radius:10px; padding:4px; text-align:center; }
+  .stat .l { font-size:.62rem; color:var(--muted); }
+  .stat .v { font-family:'Orbitron',sans-serif; font-weight:600; font-size:.92rem; color:var(--green); white-space:nowrap; }
+  .stat.p .v { color:var(--yellow); } .stat.t .v { color:var(--cyan); } .stat.i .v { color:var(--pink); letter-spacing:.1em; }
+  .stage { position:relative; width:var(--w); border-radius:14px; border:1px solid rgba(34,224,255,.4); box-shadow:0 0 28px rgba(34,224,255,.18),0 0 60px rgba(168,85,247,.12); background:#070718; overflow:hidden; }
+  canvas { display:block; width:100%; aspect-ratio:640/720; touch-action:none; }
+  .ov { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; text-align:center; padding:14px; background:rgba(6,6,18,.92); z-index:5; overflow-y:auto; }
+  .ov > :first-child { margin-top:auto; } .ov > :last-child { margin-bottom:auto; }
+  .ov.hide { display:none; }
+  .ov h2 { font-family:'Orbitron','Noto Sans TC',sans-serif; font-weight:900; font-size:clamp(1.05rem,5vw,1.7rem); letter-spacing:.06em; margin-bottom:8px;
+    background:linear-gradient(90deg,var(--cyan),var(--green),var(--yellow)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .ov p { font-size:clamp(.72rem,2.6vw,.86rem); line-height:1.65; max-width:500px; margin-bottom:6px; }
+  .ov p.m { color:var(--muted); font-size:clamp(.66rem,2.3vw,.76rem); }
+  .ov b { color:var(--yellow); }
+  .ov .g { color:var(--green); font-weight:700; } .ov .r { color:var(--red); font-weight:700; } .ov .c { color:var(--cyan); font-weight:700; }
+  .btn { margin-top:8px; padding:11px 30px; font-family:'Orbitron','Noto Sans TC',sans-serif; font-weight:900; font-size:.95rem; letter-spacing:.06em; color:#04202a; border:none; border-radius:30px; cursor:pointer;
+    background:linear-gradient(135deg,var(--cyan),var(--green)); box-shadow:0 0 20px rgba(34,224,255,.45); flex-shrink:0; }
+  .btn:active { transform:scale(.96); }
+  .res { display:grid; grid-template-columns:repeat(2,auto); gap:5px 22px; margin:8px 0; font-size:clamp(.72rem,2.6vw,.84rem); text-align:left; }
+  .res span { color:var(--yellow); font-family:'Orbitron',sans-serif; font-weight:600; }
+  .newbest { color:var(--pink); font-weight:700; font-size:.9rem; margin-bottom:4px; }
+  .verdict { color:var(--cyan); font-weight:700; }
+  .keys { width:var(--w); display:none; grid-template-columns:1fr 1.5fr 1fr; gap:8px; margin-top:8px; }
+  .keys button { height:64px; border-radius:14px; border:1px solid rgba(34,224,255,.5); background:rgba(13,13,36,.95); color:var(--text); font-family:'Noto Sans TC',sans-serif; font-weight:700; font-size:.95rem; touch-action:none; user-select:none; -webkit-user-select:none; }
+  .keys button.on { background:rgba(34,224,255,.3); box-shadow:0 0 16px rgba(34,224,255,.5); }
+  .tip { width:var(--w); margin-top:6px; color:var(--muted); font-size:.7rem; text-align:center; line-height:1.5; }
+  @media (pointer:coarse) {
+    :root { --w:max(280px, min(96vw, 600px, calc((100vh - 215px) * .889))); }
+    .keys { display:grid; } .tip { display:none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar"><a class="back" href="index.html">← 返回遊戲選單</a><span class="tools"><button id="btnMute" type="button">🔊 音效</button><button id="btnPause" type="button">Ⅱ 暫停</button></span></div>
+  <h1>軟著陸 SOFT LANDING</h1>
+  <div class="panel">
+    <div class="stat"><div class="l">政績分數</div><div class="v" id="sScore">0</div></div>
+    <div class="stat p"><div class="l">最佳</div><div class="v" id="sBest">0</div></div>
+    <div class="stat t"><div class="l">景氣循環</div><div class="v" id="sLevel">1</div></div>
+    <div class="stat i"><div class="l">央行信譽</div><div class="v" id="sLives">♥♥♥</div></div>
+  </div>
+  <div class="stage">
+    <canvas id="cv"></canvas>
+    <div class="ov" id="ovStart">
+      <h2>軟著陸 SOFT LANDING</h2>
+      <p>經濟過熱，通膨飆到 10%！你是央行總裁，駕駛「經濟號」登陸艇，要把通膨從高空降到 <b>2% 目標</b>的平台上。</p>
+      <p>緊縮政策像重力，會一直把經濟往下拉。按住 <span class="c">降息噴射</span> 可以減速，但每次噴射都會消耗 <b>政策空間</b>。</p>
+      <p><span class="g">輕輕落在平台＝軟著陸</span>；<span class="r">落得太快＝硬著陸，引發衰退</span>。平台越窄，倍率越高（×1／×2／×5）。撞山或飄出天際都會損失信譽。</p>
+      <p>☕ 日光咖啡補政策空間　🔭 前瞻指引顯示預測軌跡　🛡 存款保險擋一次黑天鵝</p>
+      <p class="m">電腦：↑／W／空白鍵 降息噴射，←→／A D 左右修正，P 暫停，M 靜音<br>手機：按住下方三個按鈕，或直接按住畫面左／中／右</p>
+      <button class="btn" id="btnStart" type="button">▶ 開始降落</button>
+    </div>
+    <div class="ov hide" id="ovPause">
+      <h2>利率會議休會中</h2>
+      <p>遊戲已暫停。</p>
+      <button class="btn" id="btnResume" type="button">▶ 繼續</button>
+    </div>
+    <div class="ov hide" id="ovEnd">
+      <h2>總裁任期結束</h2>
+      <div class="newbest" id="endBest"></div>
+      <div class="res" id="endRes"></div>
+      <p class="verdict" id="endVerdict"></p>
+      <p class="m" id="endLesson"></p>
+      <button class="btn" id="btnAgain" type="button">↻ 再任一屆</button>
+    </div>
+  </div>
+  <div class="keys">
+    <button type="button" data-k="left">◀ 左</button><button type="button" data-k="up">▲ 降息噴射</button><button type="button" data-k="right">右 ▶</button>
+  </div>
+  <div class="tip">看畫面下方的降溫速度：綠色才能安全落地。早一點、輕一點噴射，比最後一刻猛踩更省政策空間。</div>
+</div>
+
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const cv=$('cv'), ctx=cv.getContext('2d'), W=640, H=720;
+const PADY=640, SAFE_VY=44, SAFE_VX=22, SOFT_VY=20, HALF=13, FOOT=15;
+const THRUST=80, SIDE=44, BURN=7.5, BURN_S=2.5, STEP=1/120;
+const FONT="'Noto Sans TC',sans-serif", NUM="'Orbitron',sans-serif";
+const SHOCKS={
+  1:['國際油價飆漲','出口訂單湧入','熱錢大舉流入'],
+  '-1':['房市突然急凍','供應鏈斷鏈','消費信心下滑']
+};
+function resize(){ const d=Math.min(2,window.devicePixelRatio||1); cv.width=W*d; cv.height=H*d; ctx.setTransform(d,0,0,d,0,0); }
+resize(); window.addEventListener('resize',function(){ resize(); draw(); });
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const fmt=x=>Math.round(x).toLocaleString('en-US');
+
+const stars=[]; for(let i=0;i<70;i++) stars.push([rnd(0,W),rnd(0,600),rnd(.5,1.7),rnd(0,6)]);
+let best=0; try{ best=+localStorage.getItem('softLandingBest')||0; }catch(e){}
+let G=null, L=null, mode='menu', paused=false, last=0, acc=0, clock=0, endAt=0;
+const input={up:false,left:false,right:false};
+const held={up:new Set(),left:new Set(),right:new Set()};
+function hold(k,src,on){ if(on) held[k].add(src); else held[k].delete(src); input[k]=held[k].size>0;
+  const b=document.querySelector('.keys [data-k="'+k+'"]'); if(b) b.classList.toggle('on',input[k]); }
+function releaseAll(){ for(const k in held){ held[k].clear(); hold(k,'',false); } }
+
+/* ── 音效 ── */
+let ac=null, eng=null, muted=false; try{ muted=localStorage.getItem('softLandingMute')==='1'; }catch(e){}
+function audioInit(){
+  if(ac){ if(ac.state==='suspended') ac.resume(); return; }
+  try{
+    ac=new (window.AudioContext||window.webkitAudioContext)();
+    const buf=ac.createBuffer(1,ac.sampleRate,ac.sampleRate), d=buf.getChannelData(0);
+    for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+    const s=ac.createBufferSource(); s.buffer=buf; s.loop=true;
+    const f=ac.createBiquadFilter(); f.type='lowpass'; f.frequency.value=420;
+    eng=ac.createGain(); eng.gain.value=0; s.connect(f); f.connect(eng); eng.connect(ac.destination); s.start();
+  }catch(e){ ac=null; eng=null; }
+}
+function engine(v){ if(eng) eng.gain.setTargetAtTime(muted?0:v,ac.currentTime,.04); }
+function tone(freqs,dur,type){
+  if(!ac||muted) return;
+  freqs.forEach(function(f,i){
+    const o=ac.createOscillator(), g=ac.createGain(), t=ac.currentTime+i*dur*.6;
+    o.type=type||'triangle'; o.frequency.value=f; g.gain.setValueAtTime(.12,t); g.gain.exponentialRampToValueAtTime(.001,t+dur);
+    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t+dur);
+  });
+}
+function setMute(m){ muted=m; $('btnMute').textContent=m?'🔇 靜音':'🔊 音效'; if(m) engine(0); try{ localStorage.setItem('softLandingMute',m?'1':'0'); }catch(e){} }
+
+/* ── 關卡 ── */
+function makeLevel(n){
+  const shrink=Math.min(18,(n-1)*2.5), moving=n>=5;
+  const pads=[{m:1,w:112-shrink},{m:2,w:80-shrink*.8},{m:5,w:54-shrink*.5}];
+  for(let i=2;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); const t=pads[i]; pads[i]=pads[j]; pads[j]=t; }
+  pads.forEach(p=>{ p.move=moving&&p.m===5?26:0; p.flat=p.w+14+p.move*2; });
+  const gap=(W-pads.reduce((s,p)=>s+p.flat,0))/4;
+  const top=Math.min(210,95+n*14), pts=[]; let x=0;
+  const peak=(i)=>{ const near=(pads[i-1]&&pads[i-1].m===5)||(pads[i]&&pads[i].m===5); return PADY-rnd(45,top)-(near?25:0); };
+  for(let i=0;i<=3;i++){
+    if(i===0) pts.push([0,peak(0)]);
+    else if(i===3){ pts.push([W,peak(3)]); break; }
+    else { pts.push([x+gap*rnd(.35,.45),peak(i)]); pts.push([x+gap*rnd(.55,.65),peak(i)+rnd(0,18)]); }
+    x+=gap; const p=pads[i];
+    pts.push([x,PADY]); pts.push([x+p.flat,PADY]);
+    p.cx=x+p.flat/2; p.x=p.cx-p.w/2; x+=p.flat;
+  }
+  const lv={n:n, g:Math.min(42,25+n*2), lag:n>=4?Math.min(.4,.16+n*.02):0, pts:pts, pads:pads, t:0,
+    fuel:100, wind:0, windT:0, shockT:n>=2?rnd(2.5,4):1e9, banner:'', bannerT:0, swans:[], swanT:n>=3?rnd(2,3.5):1e9,
+    items:[], guide:n===1?1e9:0, shield:false, q:[], parts:[], floats:[], msg:null, phase:'fly', resT:0, outcome:null, shake:0,
+    ship:{x:rnd(130,510),y:52,vx:rnd(14,20+n*2)*(Math.random()<.5?-1:1),vy:8,tilt:0,up:false,left:false,right:false}};
+  const kinds=['fuel']; if(n>=2) kinds.push('guide'); if(n>=3) kinds.push('shield');
+  const slots=[[90,240],[260,390],[420,550]].sort(()=>Math.random()-.5);
+  kinds.forEach((k,i)=>lv.items.push({k:k,x:rnd(slots[i][0],slots[i][1]),y:rnd(170,370)}));
+  const intro={1:'重力＝緊縮政策，輕點噴射慢慢降',2:'新變數：供需衝擊會把你吹偏',3:'新變數：黑天鵝來襲，記得閃避',4:'新變數：政策時滯，噴射會慢半拍',5:'新變數：×5 平台開始漂移'}[n]||'第 '+n+' 輪景氣循環：緊縮力道加強';
+  lv.banner=intro; lv.bannerT=3.2;
+  return lv;
+}
+function groundY(x){
+  const p=L.pts; x=clamp(x,0,W);
+  for(let i=1;i<p.length;i++) if(x<=p[i][0]){ const a=p[i-1],b=p[i]; return b[0]===a[0]?b[1]:a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]); }
+  return PADY;
+}
+function start(){
+  audioInit(); G={score:0,lives:3,level:1,streak:0,maxStreak:0,soft:0,hard:0,crash:0,sumV:0,landed:0,bestLand:0,causes:{}};
+  L=makeLevel(1); mode='play'; paused=false; acc=0; releaseAll();
+  ['ovStart','ovPause','ovEnd'].forEach(i=>$(i).classList.add('hide')); hud();
+}
+function hud(){
+  $('sScore').textContent=fmt(G?G.score:0); $('sBest').textContent=fmt(Math.max(best,G?G.score:0));
+  $('sLevel').textContent=G?G.level:1; const l=G?G.lives:3; $('sLives').textContent='♥'.repeat(l)+'♡'.repeat(3-l);
+}
+function burst(x,y,cols,n,sp){ for(let i=0;i<n;i++){ const a=rnd(0,6.283),v=rnd(.2,1)*sp; L.parts.push({x:x,y:y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-20,t:rnd(.4,1.1),c:cols[i%cols.length],r:rnd(1.5,3.5)}); } }
+function finish(type,title,sub,col,next){
+  L.phase='result'; L.resT=0; L.outcome={type:type,next:next}; L.msg={title:title,sub:sub,col:col}; engine(0); hud();
+}
+function lose(cause,title,sub,next){
+  G.lives--; G.streak=0; G.causes[cause]=(G.causes[cause]||0)+1; L.shake=.5; tone([180,120,70],.28,'sawtooth');
+  finish('bad',title,sub,'#ff5566',next);
+}
+function crash(cause,sub){ const s=L.ship; G.crash++; burst(s.x,s.y,['#ff5566','#ffe44d','#ff69b4'],46,190); s.dead=true; lose(cause,'信譽受損',sub,false); }
+function land(pad){
+  const s=L.ship, v=s.vy, h=Math.abs(s.vx);
+  s.y=PADY-FOOT; G.landed++; G.sumV+=v;
+  if(v>SAFE_VY||h>SAFE_VX){
+    G.hard++; burst(s.x,s.y+10,['#ff5566','#ffe44d'],26,130); s.vx=s.vy=0;
+    lose('hard','硬著陸！',v>SAFE_VY?'降溫太快（'+v.toFixed(0)+'），經濟陷入衰退':'側滑太快（'+h.toFixed(0)+'），平台站不穩',true); return;
+  }
+  const perfect=v<=SOFT_VY&&h<=10;
+  G.soft++; G.streak++; G.maxStreak=Math.max(G.maxStreak,G.streak);
+  const mult=1+Math.min(1,(G.streak-1)*.2);
+  const pts=Math.round((100*pad.m*(perfect?1.5:1)+L.fuel*1.5+G.level*20)*mult);
+  G.score+=pts; G.bestLand=Math.max(G.bestLand,pts); s.vx=s.vy=0;
+  let extra=''; if(G.level%5===0&&G.lives<3){ G.lives++; extra='　信譽 +1'; }
+  burst(s.x,s.y+10,['#7fffb0','#22e0ff','#ffe44d'],perfect?50:26,150);
+  tone(perfect?[523,659,784,1047]:[523,659,784],.2);
+  finish('good',perfect?'完美軟著陸！':'軟著陸成功','平台 ×'+pad.m+'　連續 ×'+mult.toFixed(1)+'　+'+fmt(pts)+' 分'+extra,'#7fffb0',true);
+}
+function step(dt){
+  const s=L.ship; L.t+=dt;
+  L.pads.forEach(p=>{ if(p.move&&L.phase==='fly') p.x=p.cx-p.w/2+Math.sin(L.t*.9)*p.move; });
+  L.bannerT-=dt; L.shake=Math.max(0,L.shake-dt);
+  for(let i=L.parts.length-1;i>=0;i--){ const p=L.parts[i]; p.t-=dt; p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=60*dt; if(p.t<=0) L.parts.splice(i,1); }
+  for(let i=L.floats.length-1;i>=0;i--){ const f=L.floats[i]; f.t-=dt; f.y-=28*dt; if(f.t<=0) L.floats.splice(i,1); }
+  L.swans.forEach(w=>{ w.x+=w.v*dt; w.y=w.y0+Math.sin(L.t*2+w.p)*14; });
+  L.swans=L.swans.filter(w=>!w.gone&&w.x>-50&&w.x<W+50);
+  if(L.phase==='result'){
+    L.resT+=dt;
+    if(L.resT>1.9){ if(G.lives<=0){ gameOver(); return; } if(L.outcome.next) G.level++; L=makeLevel(G.level); hud(); }
+    return;
+  }
+  /* 政策時滯：輸入先進佇列，延遲後才生效 */
+  L.q.push([L.t,input.up,input.left,input.right]);
+  while(L.q.length&&L.q[0][0]<=L.t-L.lag+1e-9){ const c=L.q.shift(); s.up=c[1]; s.left=c[2]; s.right=c[3]; }
+  if(L.fuel<=0) s.up=s.left=s.right=false;
+  L.shockT-=dt;
+  if(L.shockT<=0){ const d=Math.random()<.5?-1:1; L.windT=d*rnd(5,Math.min(17,8+L.n)); const a=SHOCKS[d]; L.banner=(d>0?'▶ ':'◀ ')+a[Math.floor(Math.random()*a.length)]+'，經濟被推向'+(d>0?'右':'左')+'側'; L.bannerT=2.4; L.shockT=rnd(4.5,7); }
+  L.wind+=(L.windT-L.wind)*Math.min(1,dt*1.5);
+  let ax=L.wind, ay=L.g;
+  if(s.up){ ay-=THRUST; L.fuel-=BURN*dt; if(Math.random()<.5) L.parts.push({x:s.x+rnd(-4,4),y:s.y+14,vx:rnd(-16,16),vy:s.vy+rnd(90,150),t:rnd(.15,.4),c:Math.random()<.5?'#22e0ff':'#ffe44d',r:rnd(1.5,3.2)}); }
+  if(s.left!==s.right){ ax+=s.left?-SIDE:SIDE; L.fuel-=BURN_S*dt; if(Math.random()<.25){ const d=s.left?1:-1; L.parts.push({x:s.x+d*14,y:s.y,vx:s.vx+d*rnd(60,100),vy:rnd(-8,8),t:.22,c:'#ff69b4',r:1.8}); } }
+  if(L.fuel<0) L.fuel=0;
+  engine(s.up?.22:(s.left!==s.right?.07:0));
+  s.vx+=ax*dt; s.vy+=ay*dt; s.x+=s.vx*dt; s.y+=s.vy*dt;
+  const tt=s.left!==s.right?(s.left?-.22:.22):0; s.tilt+=(tt-s.tilt)*Math.min(1,dt*7);
+  if(s.x<16){ s.x=16; s.vx=Math.abs(s.vx)*.4; } if(s.x>W-16){ s.x=W-16; s.vx=-Math.abs(s.vx)*.4; }
+  if(L.guide>0) L.guide-=dt;
+  L.items=L.items.filter(it=>{
+    if(Math.hypot(it.x-s.x,it.y-s.y)>32) return true;
+    const T={fuel:['☕ 政策空間 +30','#ffe44d'],guide:['🔭 前瞻指引','#22e0ff'],shield:['🛡 存款保險','#7fffb0']}[it.k];
+    if(it.k==='fuel') L.fuel=Math.min(100,L.fuel+30); if(it.k==='guide') L.guide=9; if(it.k==='shield') L.shield=true;
+    L.floats.push({x:clamp(it.x,90,550),y:it.y,t:1.3,s:T[0],c:T[1]}); tone([880,1175],.12); return false;
+  });
+  L.swanT-=dt;
+  if(L.swanT<=0){ const d=Math.random()<.5?1:-1; L.swans.push({x:d>0?-30:W+30,y0:rnd(150,400),y:0,v:d*rnd(55,75+L.n*5),p:rnd(0,6)}); L.swanT=Math.max(1.8,4.6-L.n*.25)*rnd(.8,1.2); }
+  for(const w of L.swans) if(Math.hypot(w.x-s.x,w.y-s.y)<27){
+    if(L.shield){ L.shield=false; w.gone=true; burst(w.x,w.y,['#7fffb0','#a855f7'],24,130); L.floats.push({x:clamp(s.x,90,550),y:s.y-24,t:1.3,s:'🛡 擋下黑天鵝',c:'#7fffb0'}); tone([440,330],.12); }
+    else { crash('swan','黑天鵝事件擊中經濟'); return; }
+  }
+  if(s.y<-18){ crash('hyper','刺激過頭，通膨失控飆出天際'); return; }
+  if(s.y+FOOT>=Math.min(groundY(s.x-HALF),groundY(s.x),groundY(s.x+HALF))){
+    const pad=L.pads.find(p=>s.x-HALF>=p.x-3&&s.x+HALF<=p.x+p.w+3);
+    if(pad&&s.y+FOOT>=PADY-1) land(pad); else crash('miss',s.y+FOOT>=PADY-3?'偏離 2% 目標平台':'撞上停滯性通膨山脈');
+  }
+}
+function gameOver(){
+  mode='end'; endAt=performance.now(); releaseAll();
+  const isBest=G.score>best; if(isBest){ best=G.score; try{ localStorage.setItem('softLandingBest',String(best)); }catch(e){} }
+  hud();
+  $('endBest').textContent=isBest?'★ 刷新最佳紀錄！':'';
+  const rows=[['政績分數',fmt(G.score)],['撐到景氣循環','第 '+G.level+' 輪'],['軟著陸',G.soft+' 次'],['硬著陸',G.hard+' 次'],['最長連續軟著陸',G.maxStreak+' 次'],['單次最高得分',fmt(G.bestLand)],['平均觸地速度',G.landed?(G.sumV/G.landed).toFixed(0):'—'],['墜毀',G.crash+' 次']];
+  $('endRes').innerHTML=rows.map(r=>'<div>'+r[0]+'：<span>'+r[1]+'</span></div>').join('');
+  $('endVerdict').textContent=G.soft>=10?'傳奇總裁：市場把你的名字當成形容詞':G.soft>=6?'穩健派總裁：景氣有驚無險':G.soft>=3?'及格總裁：偶有顛簸，方向正確':'新手總裁：再練幾次就會抓到節奏';
+  const top=Object.keys(G.causes).sort((a,b)=>G.causes[b]-G.causes[a])[0];
+  $('endLesson').textContent={
+    hard:'硬著陸：緊縮太急或太晚轉向，通膨雖然下來了，失業與衰退也一起來。提早、分次調整，通常比最後一刻猛踩更有效。',
+    miss:'停滯性通膨：物價還在高檔，經濟卻先撞牆。先對準平台、把側向速度歸零，再專心控制下降。',
+    swan:'黑天鵝：事前難以預測、衝擊巨大的事件。無法預測它，但可以先準備緩衝，就像存款保險與保留的政策空間。',
+    hyper:'過度寬鬆：需求刺激過頭，通膨會再度失控。噴射用點放，不要一直按住。'}[top]||'';
+  $('ovEnd').classList.remove('hide');
+}
+
+/* ── 繪圖 ── */
+function text(s,x,y,size,col,al,num,wt){ ctx.font=(wt||700)+' '+size+'px '+(num?NUM+','+FONT:FONT); ctx.fillStyle=col; ctx.textAlign=al||'left'; ctx.fillText(s,x,y); }
+function rr(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+function drawShip(s){
+  ctx.save(); ctx.translate(s.x,s.y); ctx.rotate(s.tilt);
+  if(L.shield){ ctx.strokeStyle='rgba(127,255,176,.8)'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(0,0,25,0,7); ctx.stroke(); }
+  if(s.up&&L.phase==='fly'){ const f=rnd(16,28); ctx.fillStyle='rgba(34,224,255,.85)'; ctx.beginPath(); ctx.moveTo(-6,9); ctx.lineTo(0,9+f); ctx.lineTo(6,9); ctx.fill(); ctx.fillStyle='#fff'; ctx.beginPath(); ctx.moveTo(-3,9); ctx.lineTo(0,9+f*.5); ctx.lineTo(3,9); ctx.fill(); }
+  ctx.strokeStyle='#e8e8ff'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(-8,6); ctx.lineTo(-13,FOOT); ctx.moveTo(8,6); ctx.lineTo(13,FOOT); ctx.moveTo(-16,FOOT); ctx.lineTo(-9,FOOT); ctx.moveTo(9,FOOT); ctx.lineTo(16,FOOT); ctx.stroke();
+  ctx.shadowColor='#ff69b4'; ctx.shadowBlur=14; ctx.fillStyle='#1b1b40'; ctx.strokeStyle='#ff69b4'; rr(-12,-13,24,21,7); ctx.fill(); ctx.stroke(); ctx.shadowBlur=0;
+  text('$',0,3,14,'#ffe44d','center',true,900); ctx.restore();
+}
+function draw(){
+  ctx.save(); ctx.fillStyle='#070718'; ctx.fillRect(0,0,W,H);
+  if(L&&L.shake>0) ctx.translate(rnd(-7,7)*L.shake*2,rnd(-7,7)*L.shake*2);
+  stars.forEach(a=>{ ctx.globalAlpha=.35+.35*Math.sin(clock*1.5+a[3]); ctx.fillStyle='#fff'; ctx.fillRect(a[0],a[1],a[2],a[2]); }); ctx.globalAlpha=1;
+  if(!L){ ctx.restore(); return; }
+  /* 通膨刻度 */
+  for(let k=4;k<=10;k+=2){ const y=PADY-FOOT-(k-2)*72; ctx.strokeStyle='rgba(136,136,187,.16)'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(44,y); ctx.lineTo(W,y); ctx.stroke(); text(k+'%',8,y+5,13,'#8888bb','left',true,600); }
+  if(Math.abs(L.wind)>1){ ctx.strokeStyle='rgba(255,228,77,.28)'; ctx.lineWidth=2; const d=Math.sign(L.wind); for(let i=0;i<9;i++){ const len=18+Math.abs(L.wind)*2; let x=((i*83+clock*L.wind*11)%(W+80)+W+80)%(W+80)-40, y=110+i*46; ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+d*len,y); ctx.stroke(); } }
+  /* 地形 */
+  ctx.beginPath(); ctx.moveTo(-10,H+10); ctx.lineTo(-10,L.pts[0][1]); L.pts.forEach(p=>ctx.lineTo(p[0],p[1])); ctx.lineTo(W+10,L.pts[L.pts.length-1][1]); ctx.lineTo(W+10,H+10); ctx.closePath();
+  const gr=ctx.createLinearGradient(0,400,0,H); gr.addColorStop(0,'#3a1a66'); gr.addColorStop(1,'#0d0d24'); ctx.fillStyle=gr; ctx.fill(); ctx.strokeStyle='#a855f7'; ctx.lineWidth=2.5; ctx.shadowColor='#a855f7'; ctx.shadowBlur=10; ctx.stroke(); ctx.shadowBlur=0;
+  L.pads.forEach(p=>{ const c={1:'#7fffb0',2:'#22e0ff',5:'#ffe44d'}[p.m]; ctx.fillStyle=c; ctx.shadowColor=c; ctx.shadowBlur=16; ctx.fillRect(p.x,PADY-1,p.w,7); ctx.shadowBlur=0; text('×'+p.m,p.x+p.w/2,PADY+27,17,c,'center',true,900); });
+  /* 道具 */
+  L.items.forEach(it=>{ const c={fuel:'#ffe44d',guide:'#22e0ff',shield:'#7fffb0'}[it.k], y=it.y+Math.sin(clock*2.5+it.x)*4; ctx.strokeStyle=c; ctx.lineWidth=2; ctx.fillStyle='rgba(13,13,36,.9)'; ctx.beginPath(); ctx.arc(it.x,y,18,0,7); ctx.fill(); ctx.stroke(); text({fuel:'☕',guide:'🔭',shield:'🛡'}[it.k],it.x,y+7,19,'#fff','center'); });
+  L.swans.forEach(w=>{ ctx.save(); ctx.translate(w.x,w.y); ctx.scale(w.v>0?1:-1,1); ctx.shadowColor='#ff5566'; ctx.shadowBlur=14; ctx.fillStyle='#05050c'; ctx.strokeStyle='#ff5566'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.ellipse(-2,3,16,9,0,0,7); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(10,0); ctx.quadraticCurveTo(20,-6,14,-15); ctx.stroke(); ctx.fillStyle='#ff5566'; ctx.beginPath(); ctx.arc(14,-16,4,0,7); ctx.fill();
+    const f=Math.sin(clock*9)*9; ctx.beginPath(); ctx.moveTo(4,0); ctx.quadraticCurveTo(-6,-14-f,-16,-10-f); ctx.stroke(); ctx.restore(); });
+  const s=L.ship;
+  if(L.guide>0&&L.phase==='fly'){ let x=s.x,y=s.y,vx=s.vx,vy=s.vy; ctx.fillStyle='#22e0ff'; for(let i=1;i<60;i++){ vx+=L.wind*.08; vy+=L.g*.08; x+=vx*.08; y+=vy*.08; if(x<0||x>W||y+FOOT>groundY(x)) break; if(i%3===0){ ctx.globalAlpha=Math.max(.15,.8-i*.013); ctx.beginPath(); ctx.arc(x,y,2.6,0,7); ctx.fill(); } } ctx.globalAlpha=1; }
+  L.parts.forEach(p=>{ ctx.globalAlpha=clamp(p.t*2.4,0,1); ctx.fillStyle=p.c; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,7); ctx.fill(); }); ctx.globalAlpha=1;
+  if(!s.dead) drawShip(s);
+  if(s.y<14&&L.phase==='fly'){ text('▲ 通膨即將失控',clamp(s.x,90,550),66,15,'#ff5566','center'); }
+  L.floats.forEach(f=>{ ctx.globalAlpha=clamp(f.t*1.5,0,1); text(f.s,f.x,f.y,17,f.c,'center'); }); ctx.globalAlpha=1;
+  /* 儀表：政策空間與速度 */
+  const fc=L.fuel>45?'#7fffb0':L.fuel>20?'#ffe44d':'#ff5566';
+  ctx.fillStyle='rgba(6,6,18,.78)'; ctx.fillRect(0,H-44,W,44);
+  text('政策空間',12,H-26,12,'#b8b8dd'); ctx.fillStyle='rgba(255,255,255,.12)'; ctx.fillRect(12,H-18,150,9); ctx.fillStyle=fc; ctx.fillRect(12,H-18,150*L.fuel/100,9); text(Math.ceil(L.fuel)+'',162,H-26,12,fc,'right',true,600);
+  const lab=(t,v,x,ok)=>{ text(t,x,H-26,12,'#b8b8dd','center'); text(v,x,H-8,17,ok==null?'#e8e8ff':ok?'#7fffb0':'#ff5566','center',true,900); };
+  lab('通膨率',Math.max(2,2+(PADY-FOOT-s.y)/72).toFixed(1)+'%',235);
+  const vy=L.phase==='fly'?s.vy:0;
+  lab('降溫速度 ≤'+SAFE_VY,(vy<0?'↑':'↓')+Math.abs(vy).toFixed(0),350,vy<=SAFE_VY);
+  lab('側向 ≤'+SAFE_VX,(s.vx<-.5?'←':s.vx>.5?'→':'')+Math.abs(s.vx).toFixed(0),465,Math.abs(s.vx)<=SAFE_VX);
+  lab('政策時滯',L.lag?L.lag.toFixed(2)+'s':'無',575);
+  if(L.bannerT>0&&L.phase==='fly'){ ctx.globalAlpha=clamp(L.bannerT*2,0,1); ctx.font='700 17px '+FONT; const w=ctx.measureText(L.banner).width+36; ctx.fillStyle='rgba(30,26,8,.92)'; ctx.strokeStyle='#ffe44d'; ctx.lineWidth=1.5; rr(W/2-w/2,4,w,28,14); ctx.fill(); ctx.stroke(); text(L.banner,W/2,24,17,'#ffe44d','center'); ctx.globalAlpha=1; }
+  if(L.msg){ ctx.fillStyle='rgba(6,6,18,.82)'; ctx.fillRect(0,250,W,120); ctx.shadowColor=L.msg.col; ctx.shadowBlur=18; text(L.msg.title,W/2,306,36,L.msg.col,'center',false,700); ctx.shadowBlur=0; text(L.msg.sub,W/2,344,19,'#e8e8ff','center'); }
+  ctx.restore();
+}
+function frame(ts){
+  const dt=Math.min(.05,(ts-last)/1000||0); last=ts;
+  if(!paused){ clock+=dt; if(mode==='play'){ acc+=dt; while(acc>=STEP&&mode==='play'){ step(STEP); acc-=STEP; } } }
+  draw(); requestAnimationFrame(frame);
+}
+
+/* ── 操作 ── */
+function setPause(p){ if(mode!=='play'||p===paused) return; paused=p; if(p){ engine(0); releaseAll(); } $('ovPause').classList.toggle('hide',!p); }
+const KEY={ArrowUp:'up',KeyW:'up',Space:'up',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
+window.addEventListener('keydown',function(e){
+  if(e.ctrlKey||e.metaKey||e.altKey) return;
+  if(e.code==='KeyM'&&!e.repeat){ setMute(!muted); return; }
+  if((e.code==='KeyP'||e.code==='Escape')&&!e.repeat){ setPause(!paused); return; }
+  if(mode==='play'&&!paused){ if(e.code==='ArrowDown') e.preventDefault(); if(KEY[e.code]){ e.preventDefault(); hold(KEY[e.code],e.code,true); } return; }
+  if(e.code==='Space'||e.code==='Enter'){
+    if(e.target&&e.target.tagName==='A') return;
+    e.preventDefault(); if(e.repeat) return;
+    if(paused) setPause(false); else if(mode==='menu'||(mode==='end'&&performance.now()-endAt>700)) start();
+  }
+});
+window.addEventListener('keyup',function(e){ if(KEY[e.code]){ if(e.code==='Space'&&!(e.target&&e.target.tagName==='A')) e.preventDefault(); hold(KEY[e.code],e.code,false); } });
+document.querySelectorAll('.keys button').forEach(function(b){
+  const k=b.dataset.k;
+  b.addEventListener('pointerdown',function(e){ e.preventDefault(); try{ b.setPointerCapture(e.pointerId); }catch(x){} if(mode==='play'&&!paused) hold(k,'b'+e.pointerId,true); });
+  ['pointerup','pointercancel','lostpointercapture'].forEach(t=>b.addEventListener(t,e=>hold(k,'b'+e.pointerId,false)));
+  b.addEventListener('contextmenu',e=>e.preventDefault());
+});
+cv.addEventListener('pointerdown',function(e){ if(mode!=='play'||paused) return; e.preventDefault(); const r=cv.getBoundingClientRect(), f=(e.clientX-r.left)/r.width; try{ cv.setPointerCapture(e.pointerId); }catch(x){} hold(f<.3?'left':f>.7?'right':'up','c'+e.pointerId,true); });
+['pointerup','pointercancel','lostpointercapture'].forEach(t=>cv.addEventListener(t,e=>['up','left','right'].forEach(k=>hold(k,'c'+e.pointerId,false))));
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+window.addEventListener('blur',function(){ releaseAll(); setPause(true); });
+document.addEventListener('visibilitychange',function(){ if(document.hidden) setPause(true); });
+$('btnStart').onclick=$('btnAgain').onclick=function(){ this.blur(); start(); };
+$('btnResume').onclick=function(){ this.blur(); setPause(false); };
+$('btnPause').onclick=function(){ this.blur(); setPause(!paused); };
+$('btnMute').onclick=function(){ this.blur(); setMute(!muted); };
+setMute(muted); hud(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
